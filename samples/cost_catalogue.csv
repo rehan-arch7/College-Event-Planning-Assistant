@@ -1,0 +1,16 @@
+item,category,unit,unit_price,notes
+Projector,AV,per_day,150,HD projector and portable screen rental
+Microphone,AV,per_day,50,Wireless handheld or lapel microphone
+SoundSystem,AV,per_day,300,PA speakers and mixer for up to 250 attendees
+Chair,Furniture,per_unit,10,Folding banquet chair
+Table,Furniture,per_unit,30,6-foot rectangular table
+CateringStandard,Catering,per_person,18,Light refreshments snacks and beverages
+CateringFullMeal,Catering,per_person,32,Buffet meal with vegetarian and vegan options
+SecurityGuard,Staffing,per_event,200,Campus security officer required per 100 attendees for evening events
+AVTechnician,Staffing,per_event,180,Certified AV technician required for Engineering Auditorium or external AV
+AccessibilityRampKit,Accessibility,per_event,120,Portable threshold ramp and tactile signage kit
+HallARental,Venue,per_event,600,Engineering Auditorium Hall A facility reservation fee
+SeminarRoomB204Rental,Venue,per_event,150,Seminar Room B-204 facility reservation fee
+StudentUnionAtriumRental,Venue,per_event,350,Student Union Atrium facility reservation fee
+MainQuadRental,Venue,per_event,400,Main Quad outdoor lawn reservation fee
+ParkingPermitPack,Logistics,per_pack_10,80,Bundle of 10 guest and staff campus parking permits

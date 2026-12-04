@@ -1,0 +1,363 @@
+{
+  "name": "College Event Planning Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "event-request",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0001-4000-8000-000000000001",
+      "name": "Webhook: Register Event Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 300],
+      "webhookId": "event-request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/events/plan",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body || $json) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "1a2b3c4d-0002-4000-8000-000000000002",
+      "name": "HTTP: Run LangGraph + CrewAI + A2A",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/events/record",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id }) }}",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0003-4000-8000-000000000003",
+      "name": "HTTP: Record Proposal & Conflicts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ run_id: $('HTTP: Run LangGraph + CrewAI + A2A').item.json.run_id, status: $('HTTP: Run LangGraph + CrewAI + A2A').item.json.status, estimated_cost: $('HTTP: Run LangGraph + CrewAI + A2A').item.json.estimated_cost, review_ui: 'http://localhost:8501' }) }}",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0004-4000-8000-000000000004",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "1a2b3c4d-0005-4000-8000-000000000005",
+      "name": "Wait: Poll Interval (5s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1180, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=http://127.0.0.1:8000/api/events/{{ $('HTTP: Run LangGraph + CrewAI + A2A').item.json.run_id }}",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0006-4000-8000-000000000006",
+      "name": "HTTP: Check Faculty Decision",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1420, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-decision-ready",
+              "leftValue": "={{ $json.human_decision !== null && $json.human_decision !== undefined }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1a2b3c4d-0007-4000-8000-000000000007",
+      "name": "IF: Decision Recorded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1660, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-approved",
+              "leftValue": "={{ $json.human_decision }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1a2b3c4d-0008-4000-8000-000000000008",
+      "name": "IF: Faculty Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1900, 220]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.EMAIL_FROM || $env.SMTP_USER }}",
+        "toEmail": "={{ $json.event_request.requester_email || $env.EMAIL_TO || $env.SMTP_USER }}",
+        "subject": "=[Approved Event Proposal] {{ $json.event_request.title }} ({{ $json.run_id }})",
+        "emailFormat": "html",
+        "html": "=<h2>Faculty-Approved Event Proposal</h2><p><strong>Run ID:</strong> {{ $json.run_id }}</p><p><strong>Faculty Notes:</strong> {{ $json.human_notes || 'Approved' }}</p><hr/><pre>{{ $json.proposal }}</pre><hr/><pre>{{ $json.budget_report }}</pre><hr/><p><strong>A2A Policy Citations:</strong> {{ $json.policy_result.citations }}</p>",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0009-4000-8000-000000000009",
+      "name": "Email: Send Approved Proposal",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [2160, 140]
+    },
+    {
+      "parameters": {
+        "amount": 5,
+        "unit": "seconds"
+      },
+      "id": "1a2b3c4d-0010-4000-8000-000000000010",
+      "name": "Wait: Inbox Delivery (5s)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [2400, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/email/verify",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $('IF: Faculty Approved?').item.json.run_id, subject: '[Approved Event Proposal] ' + $('IF: Faculty Approved?').item.json.event_request.title + ' (' + $('IF: Faculty Approved?').item.json.run_id + ')' }) }}",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0011-4000-8000-000000000011",
+      "name": "HTTP: Verify Real Inbox Receipt",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2640, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/events/record",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $('IF: Faculty Approved?').item.json.run_id, email_status: $json }) }}",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0012-4000-8000-000000000012",
+      "name": "HTTP: Record Verified Delivery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2880, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/events/record",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ run_id: $json.run_id, email_status: { sent: false, verified: false, reason: 'Faculty rejected proposal' } }) }}",
+        "options": {}
+      },
+      "id": "1a2b3c4d-0013-4000-8000-000000000013",
+      "name": "HTTP: Record Faculty Rejection",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2160, 340]
+    }
+  ],
+  "connections": {
+    "Webhook: Register Event Request": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Run LangGraph + CrewAI + A2A",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Run LangGraph + CrewAI + A2A": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Record Proposal & Conflicts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Record Proposal & Conflicts": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Respond to Webhook": {
+      "main": [
+        [
+          {
+            "node": "Wait: Poll Interval (5s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait: Poll Interval (5s)": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Check Faculty Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Check Faculty Decision": {
+      "main": [
+        [
+          {
+            "node": "IF: Decision Recorded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Decision Recorded?": {
+      "main": [
+        [
+          {
+            "node": "IF: Faculty Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait: Poll Interval (5s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IF: Faculty Approved?": {
+      "main": [
+        [
+          {
+            "node": "Email: Send Approved Proposal",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP: Record Faculty Rejection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email: Send Approved Proposal": {
+      "main": [
+        [
+          {
+            "node": "Wait: Inbox Delivery (5s)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait: Inbox Delivery (5s)": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Verify Real Inbox Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP: Verify Real Inbox Receipt": {
+      "main": [
+        [
+          {
+            "node": "HTTP: Record Verified Delivery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "a2a-rag-event-planner-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": ["agentic-ai", "rag", "langgraph", "crewai", "a2a"]
+}

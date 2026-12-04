@@ -1,0 +1,17 @@
+flowchart TD
+    A["n8n Webhook: POST /webhook/event-request"] --> B["Backend API: POST /api/events/plan"]
+    B --> C["LangGraph: retrieve_context (FAISS RAG)"]
+    C --> D["LangGraph: event_planner (CrewAI Agent + RAG)"]
+    D --> E["LangGraph: budget_reviewer (CrewAI Agent + cost_catalogue.csv)"]
+    E --> F["LangGraph: policy_check (A2A HTTP JSON-RPC Client)"]
+    F <-->|"A2A message/send + Agent Card"| G["Separate Process: Policy Reviewer A2A Server :8765"]
+    F --> H{"route_after_policy: Resolvable Conflicts & revision < max?"}
+    H -->|"Yes (Venue / Budget / Security conflict)"| I["revise_plan (increment revision_count)"]
+    I --> D
+    H -->|"No / Missing Evidence / Max Revisions"| J["prepare_human_gate (Save state.json & runs/)"]
+    J --> K["Streamlit Faculty UI (:8501) / n8n Poll"]
+    K --> L{"Faculty Human Decision"}
+    L -->|"Approved"| M["n8n Email Send / SMTP Mailer"]
+    M --> N["Verify Real Inbox Receipt (IMAP / Mailpit API)"]
+    N --> O["Record Verified Decision in logs/decisions_log.json"]
+    L -->|"Rejected"| P["Record Rejection (No Approval Email Sent)"]
